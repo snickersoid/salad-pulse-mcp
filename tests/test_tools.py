@@ -51,3 +51,12 @@ def test_api_error_becomes_value_error(monkeypatch):
 def test_tools_registered():
     names = {t.name for t in run(server.mcp.list_tools())}
     assert {"get_market_overview", "list_assets", "get_asset", "get_index_history"} <= names
+
+
+def test_candles_next_end(monkeypatch):
+    def handler(req):
+        return httpx.Response(200, json={"rows": [{"time": 200}, {"time": 100}], "more": True})
+
+    monkeypatch.setattr(httpx, "AsyncClient", fake(handler))
+    out = run(server.get_asset_candles("bitcoin", limit=2))
+    assert out["next_end"] == 100

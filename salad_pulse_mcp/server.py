@@ -120,6 +120,98 @@ async def get_service_status() -> dict:
     return await get("/api/v1/status")
 
 
+def _trim(x, n=60):
+    """keep answers small for the model context"""
+    if isinstance(x, list):
+        return [_trim(i, n) for i in x[:n]]
+    if isinstance(x, dict):
+        return {k: _trim(v, n) for k, v in x.items()}
+    return x
+
+
+@mcp.tool()
+@tool
+async def get_discussed(period: str = "24h", sort: str | None = None, limit: int = 20, offset: int = 0, q: str | None = None) -> dict:
+    """Discussion ranking over a period (1h, 24h, 7d, 30d): who the market talks about most, with mentions, change and sentiment.
+    q searches by name or symbol."""
+    return _trim(await get("/api/v1/asset/discussed", {"period": period, "sort": sort, "limit": max(1, min(limit, 100)), "offset": offset, "q": q}))
+
+
+@mcp.tool()
+@tool
+async def get_asset_hover(asset_ids: str) -> dict:
+    """Compact cards for several assets at once (comma separated ids, up to 20): rank, mentions and change, discussion index,
+    sentiment, price, market cap."""
+    return await get("/api/v1/asset/hover", {"ids": asset_ids})
+
+
+@mcp.tool()
+@tool
+async def get_asset_social(asset_id: str, period: str = "24h") -> dict:
+    """Social breakdown of one asset: who mentioned it, weight of channels, sentiment and mention dynamics."""
+    return _trim(await get("/api/v1/asset/%s/social" % seg(asset_id), {"period": period}))
+
+
+@mcp.tool()
+@tool
+async def get_asset_derivatives(asset_id: str) -> dict:
+    """Derivatives snapshot for one asset: open interest, funding, long/short ratio, liquidations."""
+    return await get("/api/v1/asset/%s/derivs" % seg(asset_id))
+
+
+@mcp.tool()
+@tool
+async def get_asset_candles(asset_id: str, timeframe: str = "1h", limit: int = 300, end: int | None = None) -> dict:
+    """Price candles (OHLCV). Pass end=<unix time of the oldest row> to page back in history; `more` tells if earlier data exists."""
+    d = await get("/api/v1/coins/%s/candles" % seg(asset_id), {"tf": timeframe, "limit": max(1, min(limit, 1000)), "end": end})
+    ts = [r.get("time") for r in d.get("rows", []) if r.get("time")]
+    if ts and d.get("more"):
+        d["next_end"] = min(ts)
+    return d
+
+
+@mcp.tool()
+@tool
+async def get_l1_networks(hours: int = 24) -> dict:
+    """L1 ecosystem tracker: networks (Solana, Ethereum, TON, ...) with tokens, mentions, share of attention, market cap and TVL."""
+    return await get("/api/v1/l1/networks", {"hours": max(1, min(hours, 720))})
+
+
+@mcp.tool()
+@tool
+async def get_l1_network(key: str, hours: int = 24, include_new_dex_tokens: bool = False) -> dict:
+    """One L1 network: summary, ecosystem tokens with mentions and sentiment, on-chain metrics; optionally new DEX tokens."""
+    return _trim(await get("/api/v1/l1/net/" + seg(key), {"hours": max(1, min(hours, 720)), "dex": 1 if include_new_dex_tokens else None}), 40)
+
+
+@mcp.tool()
+@tool
+async def get_segments() -> dict:
+    """Market segments (memes, NFT, mining, AI, L2, ...) with posts in 24h, change, authors and asset counts."""
+    return await get("/api/v1/seg")
+
+
+@mcp.tool()
+@tool
+async def get_token_sales() -> dict:
+    """Token sales and listings tracker: upcoming and recent TGE, exchange listings and raises with stage and mentions."""
+    return _trim(await get("/api/v1/ts"), 40)
+
+
+@mcp.tool()
+@tool
+async def get_replay(days: int = 7) -> dict:
+    """Time machine: daily frames of market attention for the last N days (max 90)."""
+    return _trim(await get("/api/v1/replay", {"days": max(1, min(days, 90))}), 40)
+
+
+@mcp.tool()
+@tool
+async def get_upcoming_events(limit: int = 20, days: int = 30) -> dict:
+    """Upcoming scheduled events (unlocks, listings, releases) sorted by date."""
+    return _trim(await get("/api/v1/events/upcoming", {"limit": max(1, min(limit, 100)), "days": max(1, min(days, 365))}))
+
+
 @mcp.resource("salad-pulse://about")
 def about() -> str:
     return INSTRUCTIONS + " Version %s." % __version__
