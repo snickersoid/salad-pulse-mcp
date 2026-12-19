@@ -192,3 +192,9 @@ Data is provided by SAL'AD PULSE. If you show it to users, please link back to h
 ## License
 
 [Apache-2.0](LICENSE)
+
+## Links
+
+- Main site: https://altpulse.pro
+- Sandbox (technical, current API base): https://pulse.babayoga.pro
+- Source of the portal itself: https://github.com/snickersoid/salad-pulse (private)
